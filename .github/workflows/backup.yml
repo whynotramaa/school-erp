@@ -1,0 +1,24 @@
+name: Nightly backup
+on:
+  schedule:
+    - cron: "15 20 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    container: postgres:18
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update && apt-get install -y openssl
+      - run: bash scripts/backup.sh backups
+        env:
+          DATABASE_OWNER_URL: ${{ secrets.DATABASE_OWNER_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kyambridge-backup
+          path: backups/*.enc
+          retention-days: 90
+          if-no-files-found: error

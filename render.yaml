@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: kyambridge-erp
+    runtime: node
+    region: singapore
+    plan: starter
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm build
+    preDeployCommand: pnpm db:migrate
+    startCommand: pnpm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: BETTER_AUTH_SECRET
+        generateValue: true
+      - key: APP_URL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_OWNER_URL
+        sync: false
+      - key: EMAIL_FROM
+        value: School ERP <otp@ramaa.tech>
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_WEBHOOK_SECRET
+        sync: false
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip

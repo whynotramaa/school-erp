@@ -1,0 +1,2 @@
+ALTER TABLE "students" ADD COLUMN "card_code" text DEFAULT replace(gen_random_uuid()::text, '-', '') NOT NULL;--> statement-breakpoint
+ALTER TABLE "students" ADD CONSTRAINT "students_card_code_unique" UNIQUE("card_code");
