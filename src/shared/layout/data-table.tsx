@@ -54,12 +54,16 @@ export function DataTable<Row>({
   columns,
   empty,
   sort,
+  groupOf,
+  groupHead,
 }: {
   rows: readonly Row[];
   rowKey: (row: Row) => Key;
   columns: readonly Column<Row>[];
   empty: ReactNode;
   sort?: TableSort;
+  groupOf?: (row: Row) => Key;
+  groupHead?: (row: Row) => ReactNode;
 }) {
   if (rows.length === 0) return <div className="p-inset text-muted-foreground">{empty}</div>;
   return (
@@ -74,12 +78,21 @@ export function DataTable<Row>({
         </tr>
       </TableHeader>
       <TableBody>
-        {rows.map((row) => {
+        {rows.map((row, index) => {
+          const previous = rows[index - 1];
+          const startsGroup = groupOf && (previous === undefined || groupOf(previous) !== groupOf(row));
           const below = columns
             .filter((column) => column.actions && column.cell(row))
             .map((column) => <Fragment key={column.head}>{column.cell(row)}</Fragment>);
           return (
             <Fragment key={rowKey(row)}>
+              {startsGroup && (
+                <TableRow className="group-row">
+                  <TableCell colSpan={columns.length} className="whitespace-normal">
+                    {groupHead?.(row)}
+                  </TableCell>
+                </TableRow>
+              )}
               <TableRow>
                 {columns.map((column) => (
                   <TableCell key={column.head} {...cellProps(column, below.length > 0 ? 'max-md:border-b-0' : '')}>
@@ -88,7 +101,7 @@ export function DataTable<Row>({
                 ))}
               </TableRow>
               {below.length > 0 && (
-                <TableRow className="md:hidden">
+                <TableRow className="actions-row md:hidden">
                   <TableCell colSpan={columns.length} className="pt-0">
                     <div className="flex flex-wrap gap-2 [&>div]:justify-start">{below}</div>
                   </TableCell>

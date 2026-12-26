@@ -108,7 +108,7 @@ function Person({ days, month }: { days: Run['undecided']; month: Run['billingMo
   return (
     <li className="relative px-inset py-3">
       <details>
-        <summary className="flex min-h-8 cursor-pointer flex-wrap items-center gap-x-2 pr-32">
+        <summary className="flex min-h-8 cursor-pointer flex-wrap items-center gap-x-2 pr-[128px]">
           <span className="font-medium">{first.name}</span>
           <span className="flex items-center gap-1 text-sm text-muted-foreground">
             {days.length === 1 ? formatDate(first.date) : `${days.length} days`}

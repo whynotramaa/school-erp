@@ -26,7 +26,7 @@ export default async function SettingsPage() {
               { name: 'schoolName', label: 'School name', value: school.schoolName },
               { name: 'address', label: 'Address', value: school.address },
               { name: 'phone', optional: true, label: 'Phone', kind: 'tel', value: school.phone },
-              { name: 'email', label: 'Email', kind: 'email', value: school.email },
+              { name: 'email', optional: true, label: 'Email', kind: 'email', value: school.email },
               {
                 name: 'weeklyHoliday',
                 label: 'Weekly holiday',

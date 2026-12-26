@@ -6,4 +6,5 @@ const looks = {
   submitted: { variant: 'done', label: 'Submitted' },
 } as const;
 
-export const SheetStatus = ({ status }: { status: keyof typeof looks }) => <Badge variant={looks[status].variant}>{looks[status].label}</Badge>;
+export const SheetStatus = ({ status }: { status: keyof typeof looks }) =>
+  status === 'submitted' ? looks.submitted.label : <Badge variant={looks[status].variant}>{looks[status].label}</Badge>;

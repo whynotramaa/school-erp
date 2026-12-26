@@ -203,7 +203,7 @@ function FamilyAccount({ family, queue, userId, onSaved }: { family: Family; que
   return (
     <Card>
       <CardHeader title={`Family of ${family.name}`} note={family.phone} action={<TextLink href={`/fees/families/${family.id}`}>Full account</TextLink>} />
-      <ul className="border-t">
+      <ul>
         {family.children.map((child) => (
           <li key={child.id} className="flex items-center justify-between gap-4 border-b px-inset py-3">
             <span className="min-w-0">

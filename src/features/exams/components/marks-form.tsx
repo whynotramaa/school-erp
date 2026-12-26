@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { saveMarks } from '@/features/exams/actions';
 import { parseMark } from '@/features/exams/rules';
 import { LeaveGuard } from '@/shared/forms/leave-guard';
@@ -16,6 +16,17 @@ import { toast } from '@/shared/ui/toast';
 export type MarkRow = { id: string; name: string; rollNumber: number; theory: string; practical: string };
 type Part = 'theory' | 'practical';
 
+const steps: Record<string, number> = { Enter: 1, ArrowDown: 1, ArrowUp: -1 };
+const away = 'AB';
+
+const moveDown = (event: KeyboardEvent<HTMLInputElement>, part: Part) => {
+  const step = steps[event.key];
+  if (!step) return;
+  event.preventDefault();
+  const column = [...(event.currentTarget.closest('ul')?.querySelectorAll<HTMLInputElement>(`[data-part=${part}]`) ?? [])];
+  column[column.indexOf(event.currentTarget) + step]?.focus();
+};
+
 export function MarksForm({
   examSubjectId,
   sectionId,
@@ -30,6 +41,7 @@ export function MarksForm({
   practicalFull: number;
 }) {
   const [rows, setRows] = useState(students);
+  const [beforeAway, setBeforeAway] = useState<ReadonlyMap<string, string>>(new Map());
   const [saved, setSaved] = useState(students);
   const [busy, setBusy] = useState<'' | 'draft' | 'submit'>('');
   const [problem, setProblem] = useState('');
@@ -42,6 +54,16 @@ export function MarksForm({
   const wrong = cells.filter((mark) => mark === 'invalid').length;
 
   const change = (id: string, part: Part, value: string) => setRows(rows.map((row) => (row.id === id ? { ...row, [part]: value } : row)));
+
+  const toggleAway = (row: MarkRow, part: Part) => {
+    const key = `${row.id}/${part}`;
+    if (row[part] === away) {
+      change(row.id, part, beforeAway.get(key) ?? '');
+      return;
+    }
+    setBeforeAway(new Map(beforeAway).set(key, row[part]));
+    change(row.id, part, away);
+  };
 
   const save = async (submit: boolean) => {
     setBusy(submit ? 'submit' : 'draft');
@@ -58,7 +80,7 @@ export function MarksForm({
   return (
     <div className="grid gap-4">
       <LeaveGuard active={rows !== saved} />
-      <p className="text-muted-foreground">Tap AB if a child missed the exam. A zero counts as a score.</p>
+      <p className="text-muted-foreground">Tap AB, or type it, if a child missed the exam. A zero counts as a score.</p>
       <Card>
         <div className="flex gap-3 border-b px-inset py-2 text-sm text-muted-foreground">
           <span className="flex-1">Student</span>
@@ -82,18 +104,21 @@ export function MarksForm({
                     key={part.name}
                     aria-label={`${part.label} for ${row.name}`}
                     aria-invalid={invalid}
+                    data-part={part.name}
+                    onKeyDown={(event) => moveDown(event, part.name)}
                     inputMode="decimal"
                     autoComplete="off"
                     className="w-[96px] shrink-0 tabular-nums [&_input]:text-right"
                     value={row[part.name]}
-                    onChange={(event) => change(row.id, part.name, event.target.value)}
+                    onChange={(event) => change(row.id, part.name, event.target.value.toUpperCase())}
                     end={
                       <button
                         type="button"
                         aria-label={`${row.name} was absent for ${part.label}`}
-                        aria-pressed={row[part.name] === 'AB'}
-                        className="order-first rounded-sm border px-1 text-xs text-muted-foreground aria-pressed:border-transparent aria-pressed:bg-rose aria-pressed:text-tone-ink"
-                        onClick={() => change(row.id, part.name, row[part.name] === 'AB' ? '' : 'AB')}
+                        aria-pressed={row[part.name] === away}
+                        tabIndex={-1}
+                        className="order-first -ml-[11px] h-full w-[36px] shrink-0 touch-manipulation rounded-l-[9px] border-r text-xs text-muted-foreground hover:bg-secondary aria-pressed:bg-rose aria-pressed:text-tone-ink"
+                        onClick={() => toggleAway(row, part.name)}
                       >
                         AB
                       </button>

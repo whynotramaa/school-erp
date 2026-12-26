@@ -22,8 +22,9 @@ export const profileFields = (profile?: Profile): FieldSpec[] => [
 export const placeFields = (
   sections: readonly { id: string; label: string }[],
   place?: { sectionId: string; rollNumber: number; usesTransport: boolean },
+  nextRolls: Readonly<Record<string, number>> = {},
 ): FieldSpec[] => [
-  { name: 'sectionId', label: 'Class and section', kind: 'select', blank: 'Choose a class', options: sectionOptions(sections), value: place?.sectionId ?? '' },
+  { name: 'sectionId', label: 'Class and section', kind: 'select', blank: 'Choose a class', options: sectionOptions(sections), value: place?.sectionId ?? '', fills: { name: 'rollNumber', values: nextRolls } },
   { name: 'rollNumber', label: 'Roll number', kind: 'number', value: place?.rollNumber ?? '' },
   { name: 'usesTransport', label: 'Uses school transport', kind: 'checkbox', value: place?.usesTransport ?? false },
 ];

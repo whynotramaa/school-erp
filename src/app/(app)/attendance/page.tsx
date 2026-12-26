@@ -23,6 +23,9 @@ export default async function AttendancePage({ searchParams }: { searchParams: S
   const query = await readQuery(searchParams);
   const date = parseBsDate(query('date')) ?? today();
   const [day, missing, reviews] = await Promise.all([dayOverview(actor, date), absentWithoutEmail(actor, date), listReviews(actor)]);
+  const onlyMissing = query('show') === 'missing';
+  const missingSections = day.sections.filter((section) => !section.session);
+  const submittedSections = day.sections.filter((section) => section.session);
   const canTake = date <= today() && date > addDays(today(), -daysBack);
   const waiting = reviews.filter((review) => review.kind === 'attendance').length;
   return (
@@ -37,7 +40,17 @@ export default async function AttendancePage({ searchParams }: { searchParams: S
         }
       />
       <div className="grid gap-4">
-        <Filters path="/attendance" dayStep fields={[{ name: 'date', label: 'Day, B.S.', kind: 'date', value: bsText(date) }]} />
+        <Filters path="/attendance" dayStep fields={[
+            { name: 'date', label: 'Day, B.S.', kind: 'date', value: bsText(date) },
+            {
+              name: 'show',
+              label: 'Show',
+              kind: 'select',
+              blank: 'All classes',
+              options: [{ value: 'missing', label: 'Not submitted' }],
+              value: onlyMissing ? 'missing' : '',
+            },
+          ]} />
         {waiting > 0 && (
           <Alert variant="waiting" title={`${waiting} submissions need your review`}>
             Two people submitted the same class and day. <TextLink href="/reviews">Compare them</TextLink>.
@@ -47,10 +60,11 @@ export default async function AttendancePage({ searchParams }: { searchParams: S
           <Alert title={`No attendance on this day. It is ${day.holiday}.`} />
         ) : (
           <Card>
+            <CardHeader title={`${submittedSections.length} of ${day.sections.length} classes submitted`} />
             <DataTable
-              rows={day.sections}
+              rows={onlyMissing ? missingSections : [...missingSections, ...submittedSections]}
               rowKey={(section) => section.id}
-              empty={<TextLink href="/settings/classes">Add classes and sections in Settings.</TextLink>}
+              empty={day.sections.length > 0 ? 'Every class has submitted.' : <TextLink href="/settings/classes">Add classes and sections in Settings.</TextLink>}
               columns={[
                 {
                   head: 'Class',

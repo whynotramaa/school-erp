@@ -52,10 +52,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
       <div className="pb-4">
         <Filters
           path="/reports"
-          dayStep
+          keep={{ date: bsText(date) }}
           fields={[
             { name: 'month', label: 'Month', kind: 'select', value: month, options: recentMonths() },
-            { name: 'date', label: 'Day, B.S.', kind: 'date', value: bsText(date) },
           ]}
         />
       </div>
@@ -80,6 +79,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
         {actor.role === 'admin' && <ProfitAndLoss actor={actor} month={month} />}
       </Section>
       <Section title={formatDate(date)}>
+        <Filters path="/reports" dayStep keep={{ month: query('month') }} fields={[{ name: 'date', label: 'Day, B.S.', kind: 'date', value: bsText(date) }]} />
         <DayMoney dues={false} actor={actor} date={date} />
       </Section>
     </Page>

@@ -23,6 +23,14 @@ export type FieldSpec = {
   blank?: string;
   wide?: boolean;
   optional?: boolean;
+  fills?: { name: string; values: Readonly<Record<string, string | number>> };
+};
+
+const fillOther = (select: HTMLSelectElement, fills: NonNullable<FieldSpec['fills']>) => {
+  const other = select.form?.elements.namedItem(fills.name);
+  if (!(other instanceof HTMLInputElement) || (other.value && other.value !== other.dataset.filled)) return;
+  other.value = String(fills.values[select.value] ?? '');
+  other.dataset.filled = other.value;
 };
 
 type FieldProps = { id: string; spec: FieldSpec; error: string | undefined };
@@ -111,7 +119,7 @@ export function FormField({ id, spec, error }: FieldProps) {
         const defaultValue = typeof value === 'boolean' ? '' : (value ?? '');
         if (kind === 'select') {
           return (
-            <NativeSelect {...shared} defaultValue={defaultValue}>
+            <NativeSelect {...shared} defaultValue={defaultValue} onChange={(event) => spec.fills && fillOther(event.currentTarget, spec.fills)}>
               {spec.blank !== undefined && <option value="">{spec.blank}</option>}
               {spec.options?.map((option) => (
                 <option key={option.value} value={option.value}>

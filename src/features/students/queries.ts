@@ -174,3 +174,14 @@ export async function ownChildren(actor: Actor) {
     label: className && sectionName ? sectionLabel(className, sectionName) : 'Not enrolled this year',
   }));
 }
+
+export async function nextRollNumbers(actor: Actor, sectionIds: readonly string[]): Promise<Record<string, number>> {
+  requirePermission(actor, 'students.manage');
+  const rows = await db
+    .select({ sectionId: enrollments.sectionId, highest: sql<number>`max(${enrollments.rollNumber})::int` })
+    .from(enrollments)
+    .where(inArray(enrollments.sectionId, [...sectionIds]))
+    .groupBy(enrollments.sectionId);
+  const highest = new Map(rows.map((row) => [row.sectionId, row.highest]));
+  return Object.fromEntries(sectionIds.map((id) => [id, (highest.get(id) ?? 0) + 1]));
+}

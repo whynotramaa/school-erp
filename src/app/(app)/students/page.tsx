@@ -92,7 +92,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Sea
           ]}
         />
       </Card>
-      <Pager path="/students" query={{ search, status, section: sectionId, sort }} page={page} hasMore={page < pages} />
+      <Pager path="/students" query={{ search, status, section: sectionId, sort }} page={page} pages={pages} hasMore={page < pages} />
     </Page>
   );
 }

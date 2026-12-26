@@ -48,7 +48,7 @@ export async function AdminHome({ actor }: { actor: Actor }) {
               { count: emails.undecided, label: 'Emails to send or close', href: '/emails' },
               { count: matches.length, label: 'Sibling matches to decide', href: '/families' },
               { count: unreachable.length, label: 'Absent today with no parent email', href: '/attendance' },
-              { count: missing, label: 'Classes without attendance today', href: '/attendance' },
+              { count: missing, label: 'Classes without attendance today', href: '/attendance?show=missing' },
             ]}
           />
           <AttendanceToday day={overview} />

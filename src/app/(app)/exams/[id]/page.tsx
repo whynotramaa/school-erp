@@ -16,7 +16,8 @@ import { Page, PageHeader } from '@/shared/ui/page';
 
 export const metadata: Metadata = { title: 'Exam term' };
 
-type Paper = Awaited<ReturnType<typeof getTerm>>['classes'][number]['papers'][number];
+type Term = Awaited<ReturnType<typeof getTerm>>;
+type Paper = Term['classes'][number]['papers'][number];
 
 const markFields = (paper?: Paper): FieldSpec[] => [
   { name: 'theoryFull', label: 'Theory, full marks', kind: 'number', value: paper?.theoryFull ?? 100 },
@@ -25,7 +26,7 @@ const markFields = (paper?: Paper): FieldSpec[] => [
   { name: 'practicalPass', label: 'Practical, pass marks', kind: 'number', value: paper?.practicalPass ?? 0 },
 ];
 
-type ClassRow = Awaited<ReturnType<typeof getTerm>>['classes'][number];
+type ClassRow = Term['classes'][number];
 
 function AddSubject({ termId, row, subjects }: { termId: string; row: ClassRow; subjects: Awaited<ReturnType<typeof listSubjects>> }) {
   return (
@@ -53,11 +54,54 @@ function AddSubject({ termId, row, subjects }: { termId: string; row: ClassRow; 
   );
 }
 
+const sheetsOf = (row: ClassRow) => row.papers.flatMap((paper) => paper.sheets);
+const waitingIn = (row: ClassRow) => sheetsOf(row).filter((sheet) => sheet.status !== 'submitted').length;
+const isReady = (row: ClassRow) => sheetsOf(row).length > 0 && waitingIn(row) === 0 && !row.published;
+
+function ClassHead({ term, row, subjects }: { term: Term; row: ClassRow; subjects: Awaited<ReturnType<typeof listSubjects>> }) {
+  const total = sheetsOf(row).length;
+  const submitted = total - waitingIn(row);
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <p className="font-medium">{row.name}</p>
+        <p className="text-sm text-muted-foreground">
+          {submitted} of {total} mark sheets submitted{row.published ? ', published' : ''}
+        </p>
+        <TaskSteps done={submitted} total={total} />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <AddSubject termId={term.id} row={row} subjects={subjects} />
+        {row.published && (
+          <Button asChild size="sm" variant="secondary">
+            <Link href={`/exams/${term.id}/${row.id}`}>Report cards</Link>
+          </Button>
+        )}
+        {total > 0 && submitted === total && (
+          <ActionDialog
+            trigger={row.published ? 'Publish again' : 'Publish'}
+            size="sm"
+            variant={row.published ? 'secondary' : 'default'}
+            title={`Publish ${term.name} for ${row.name}?`}
+            description="Parents see their own child’s report card at once. Marks lock for the teacher."
+            action={publishResults}
+            fixed={{ termId: term.id, classId: row.id }}
+            submit="Publish results"
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default async function TermPage({ params }: { params: Promise<{ id: string }> }) {
   const actor = await requirePage('results.publish');
   const id = pageId((await params).id);
   const [term, subjects, otherTerms] = await Promise.all([orNotFound(getTerm(actor, id)), listSubjects(), termsWithSubjects(actor, id)]);
-  const started = term.classes.filter((row) => row.papers.length > 0);
+  const started = term.classes.filter((row) => row.papers.length > 0).toSorted((first, second) => Number(isReady(second)) - Number(isReady(first)));
+  const papers = started.flatMap((row) => row.papers.map((paper) => ({ row, paper })));
+  const ready = started.filter(isReady).length;
+  const published = started.filter((row) => row.published).length;
   const empty = term.classes.filter((row) => row.papers.length === 0);
   const copySources = [
     ...otherTerms.map((other) => ({ value: `term:${other.id}`, label: `${other.name}, ${toBs(other.startsOn).year}` })),
@@ -65,108 +109,67 @@ export default async function TermPage({ params }: { params: Promise<{ id: strin
   ];
   return (
     <Page>
-      <PageHeader back={{ href: '/exams', label: 'Exams' }} title={term.name} note={`${formatDate(term.startsOn)} to ${formatDate(term.endsOn)}`} />
+      <PageHeader back={{ href: '/exams', label: 'Exams' }} title={term.name} note={`${formatDate(term.startsOn)} to ${formatDate(term.endsOn)}. ${ready} of ${term.classes.length} classes ready to publish, ${published} published.`} />
       <div className="grid gap-4">
         {term.classes.length === 0 && <Alert variant="waiting" title="There are no classes in this year">Add sections in Settings first.</Alert>}
-        {started.map((row) => {
-          const sheets = row.papers.flatMap((paper) => paper.sheets);
-          const submitted = sheets.filter((sheet) => sheet.status === 'submitted').length;
-          const waiting = sheets.length - submitted;
-          const fixed = { termId: term.id, classId: row.id };
-          return (
-            <Card key={row.id}>
-              <CardHeader
-                title={row.name}
-                note={
-                  sheets.length > 0 ? (
-                    <>
-                      {submitted} of {sheets.length} mark sheets submitted
-                      <TaskSteps done={submitted} total={sheets.length} />
-                    </>
-                  ) : (
-                    'No subjects yet'
-                  )
-                }
-                action={
-                  <div className="flex flex-wrap gap-2">
-                    <AddSubject termId={term.id} row={row} subjects={subjects} />
-                    {row.papers.length > 0 && waiting === 0 && (
-                      <ActionDialog
-                        trigger={row.published ? 'Publish again' : 'Publish'}
-                        size="sm"
-                        variant={row.published ? 'secondary' : 'default'}
-                        title={`Publish ${term.name} for ${row.name}?`}
-                        description="Parents see their own child’s report card at once. Marks lock for the teacher."
-                        action={publishResults}
-                        fixed={fixed}
-                        submit="Publish results"
-                      />
-                    )}
-                    {row.published && (
-                      <Button asChild size="sm" variant="secondary">
-                        <Link href={`/exams/${term.id}/${row.id}`}>Report cards</Link>
-                      </Button>
-                    )}
-                  </div>
-                }
-              />
-              {row.papers.length > 0 && (
-                <DataTable
-                  rows={row.papers}
-                  rowKey={(paper) => paper.id}
-                  empty=""
-                  columns={[
-                    { head: 'Subject', cell: (paper) => paper.subjectName },
-                    { head: 'Theory', cell: (paper) => `${paper.theoryFull}, pass ${paper.theoryPass}`, wide: true },
-                    { head: 'Practical', cell: (paper) => (paper.practicalFull > 0 ? `${paper.practicalFull}, pass ${paper.practicalPass}` : 'None'), wide: true },
-                    {
-                      head: 'Mark sheets',
-                      cell: (paper) => (
-                        <ul className="grid gap-2">
-                          {paper.sheets.map((sheet) => (
-                            <li key={sheet.sectionId} className="flex flex-wrap items-center gap-2">
-                              <Link href={`/marks/${paper.id}/${sheet.sectionId}`} className="underline decoration-border underline-offset-4 hover:decoration-current">
-                                {sheet.label}
-                              </Link>
-                              <SheetStatus status={sheet.status} />
-                            </li>
-                          ))}
-                        </ul>
-                      ),
-                    },
-                    {
-                      head: 'Change',
-                      actions: true,
-                      cell: (paper) =>
-                        paper.sheets.every((sheet) => sheet.status === 'not started') && (
-                          <div className="flex flex-wrap justify-end gap-2">
-                            <ActionDialog
-                              trigger="Edit"
-                              size="sm"
-                              title={`${paper.subjectName}, ${row.name}`}
-                              action={setExamSubject}
-                              fixed={{ ...fixed, subjectId: paper.subjectId }}
-                              fields={markFields(paper)}
-                              submit="Save marks"
-                            />
-                            <ActionDialog
-                              trigger="Remove"
-                              size="sm"
-                              title={`Remove ${paper.subjectName} from ${row.name}?`}
-                              action={removeExamSubject}
-                              fixed={{ examSubjectId: paper.id }}
-                              submit="Remove subject"
-                              destructive
-                            />
-                          </div>
-                        ),
-                    },
-                  ]}
-                />
-              )}
-            </Card>
-          );
-        })}
+        {started.length > 0 && (
+          <Card>
+            <DataTable
+              rows={papers}
+              rowKey={({ paper }) => paper.id}
+              empty=""
+              groupOf={({ row }) => row.id}
+              groupHead={({ row }) => <ClassHead term={term} row={row} subjects={subjects} />}
+              columns={[
+                { head: 'Subject', cell: ({ paper }) => paper.subjectName },
+                { head: 'Theory', cell: ({ paper }) => `${paper.theoryFull}, pass ${paper.theoryPass}`, wide: true },
+                { head: 'Practical', cell: ({ paper }) => (paper.practicalFull > 0 ? `${paper.practicalFull}, pass ${paper.practicalPass}` : 'None'), wide: true },
+                {
+                  head: 'Mark sheets',
+                  cell: ({ paper }) => (
+                    <ul className="grid gap-2">
+                      {paper.sheets.map((sheet) => (
+                        <li key={sheet.sectionId} className="flex flex-wrap items-center gap-2">
+                          <Link href={`/marks/${paper.id}/${sheet.sectionId}`} className="underline decoration-border underline-offset-4 hover:decoration-current">
+                            {sheet.label}
+                          </Link>
+                          <SheetStatus status={sheet.status} />
+                        </li>
+                      ))}
+                    </ul>
+                  ),
+                },
+                {
+                  head: 'Change',
+                  actions: true,
+                  cell: ({ row, paper }) =>
+                    paper.sheets.every((sheet) => sheet.status === 'not started') && (
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <ActionDialog
+                          trigger="Edit"
+                          size="sm"
+                          title={`${paper.subjectName}, ${row.name}`}
+                          action={setExamSubject}
+                          fixed={{ termId: term.id, classId: row.id, subjectId: paper.subjectId }}
+                          fields={markFields(paper)}
+                          submit="Save marks"
+                        />
+                        <ActionDialog
+                          trigger="Remove"
+                          size="sm"
+                          title={`Remove ${paper.subjectName} from ${row.name}?`}
+                          action={removeExamSubject}
+                          fixed={{ examSubjectId: paper.id }}
+                          submit="Remove subject"
+                          destructive
+                        />
+                      </div>
+                    ),
+                },
+              ]}
+            />
+          </Card>
+        )}
         {empty.length > 0 && (
           <Card>
             <CardHeader title="Classes without subjects" note="Add subjects to start the mark sheets."

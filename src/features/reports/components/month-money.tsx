@@ -23,8 +23,7 @@ export async function MonthMoney({ actor, month, children }: { actor: Actor; mon
   const flow = await monthFlow(actor, month);
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
-      <div className="grid gap-4">
-        <MoneyFlow
+      <MoneyFlow
           title={flow.net < 0 ? 'Cash short by' : 'Cash left over'}
           meaning={meaningOf(flow.net)}
           result={flow.net}
@@ -35,9 +34,10 @@ export async function MonthMoney({ actor, month, children }: { actor: Actor; mon
             { label: 'Salary advances', icon: 'payroll', amount: -flow.advances },
           ]}
         />
+      <div className="grid gap-4">
+        <DailyMoney actor={actor} month={month} />
         {children}
       </div>
-      <DailyMoney actor={actor} month={month} />
     </div>
   );
 }

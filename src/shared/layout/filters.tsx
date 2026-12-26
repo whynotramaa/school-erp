@@ -24,7 +24,7 @@ const sortParam = (): [string, string][] => {
   return sort ? [['sort', sort]] : [];
 };
 
-export function Filters({ path, fields, dayStep = false }: { path: string; fields: readonly FieldSpec[]; dayStep?: boolean }) {
+export function Filters({ path, fields, dayStep = false, keep = {} }: { path: string; fields: readonly FieldSpec[]; dayStep?: boolean; keep?: Readonly<Record<string, string>> }) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -45,14 +45,14 @@ export function Filters({ path, fields, dayStep = false }: { path: string; field
     const sent = JSON.stringify(entered);
     if (sent === current) return;
     setShown((last) => ({ ...last, sent }));
-    startTransition(() => router.replace(`${path}?${new URLSearchParams([...entered.filter(([, value]) => value), ...sortParam()])}`, { scroll: false }));
+    startTransition(() => router.replace(`${path}?${new URLSearchParams([...entered.filter(([, value]) => value), ...Object.entries(keep), ...sortParam()])}`, { scroll: false }));
   };
 
   const step = (spec: FieldSpec, days: number) => {
     const date = parseBsDate(String(spec.value ?? ''));
     if (!date || !form.current) return;
     clearTimeout(timer.current);
-    const next = new URLSearchParams([...new FormData(form.current)].map(([name, value]) => [name, String(value)]));
+    const next = new URLSearchParams([...Object.entries(keep), ...[...new FormData(form.current)].map(([name, value]) => [name, String(value)])]);
     next.set(spec.name, bsText(addDays(date, days)));
     startTransition(() => router.replace(`${path}?${next}`, { scroll: false }));
   };
